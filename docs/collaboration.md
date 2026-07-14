@@ -43,6 +43,26 @@ backend/app/
 4. 前端不要依赖后端内部文件结构，只依赖 API。
 5. 后端替换模型时不要改 API 字段名。
 
+## 当前可直接分工的任务
+
+### 前端方向
+
+- 优化上传区和文件预览。
+- 给模块结果增加折叠面板。
+- 给关键帧增加点击放大。
+- 把报告链接做成下载按钮。
+- 增加空状态、错误状态、加载进度。
+
+### 后端方向
+
+- 在 `frame_extraction_service.py` 接入 OpenCV 抽帧。
+- 在 `vision_agent.py` 接入多模态大模型。
+- 在 `audio_agent.py` 接入 Whisper 或 faster-whisper。
+- 在 `ocr_agent.py` 接入 PaddleOCR 或 EasyOCR。
+- 在 `fusion_agent.py` 优化结构化融合 Prompt。
+
+两个人修改时，尽量保持 `backend/app/core/schemas.py` 和 `frontend/src/types.ts` 同步。
+
 ## Hackathon 时间线
 
 ### 第 0-1 小时
@@ -72,4 +92,3 @@ backend/app/
 - 固定 Demo 样例。
 - 截图或录屏备用。
 - 准备架构图、模块分工、后续扩展说明。
-

@@ -1,6 +1,15 @@
 from pydantic import BaseModel, Field
 
 
+class TaskInfo(BaseModel):
+    task_id: str
+    status: str
+    input_type: str
+    filename: str
+    file_url: str | None = None
+    created_at: str
+
+
 class Evidence(BaseModel):
     type: str
     content: str
@@ -13,6 +22,7 @@ class FrameRef(BaseModel):
     frame_id: str
     timestamp: float
     url: str
+    path: str | None = None
 
 
 class AgentResult(BaseModel):
@@ -29,6 +39,13 @@ class AgentResult(BaseModel):
     metadata: dict = Field(default_factory=dict)
 
 
+class ModuleTrace(BaseModel):
+    name: str
+    status: str
+    elapsed_ms: float
+    message: str = ""
+
+
 class FusionResult(BaseModel):
     task_id: str
     scene_type: str
@@ -38,7 +55,13 @@ class FusionResult(BaseModel):
     confidence: float = 0.0
 
 
+class ReportRef(BaseModel):
+    markdown_url: str
+    json_url: str
+
+
 class AnalyzeResponse(BaseModel):
+    task: TaskInfo
     task_id: str
     input_type: str
     question: str
@@ -47,4 +70,5 @@ class AnalyzeResponse(BaseModel):
     agents: list[AgentResult]
     evidence: list[Evidence]
     frames: list[FrameRef]
-
+    report: ReportRef
+    traces: list[ModuleTrace] = Field(default_factory=list)

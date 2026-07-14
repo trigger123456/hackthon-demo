@@ -8,11 +8,23 @@
 
 MVP 不做异常判断、风险等级、主动澄清和复杂行为分析，只回答“画面里有什么、人在做什么、听到了什么、识别到了哪些文字”。
 
+## 先看：Demo 模式和模型配置
+
+这个 Demo 必须先讲清楚运行模式：
+
+- 没有配置真实视觉模型时，后端只做本地图片预检，不会假装识别出具体人物、物体或动作。
+- 配置 `SCENEMIND_VISION_API_KEY` 和 `SCENEMIND_VISION_MODEL` 后，后端才会调用 OpenAI-compatible 视觉模型做真实图片内容识别。
+- 也可以在前端“视觉模型配置（可选）”里临时输入模型名、API Key 和 API Base；不填写则使用后端预留配置。
+- 当前项目没有写死某一个大模型，实际调用哪个模型由环境变量决定。
+
+详细说明见：[docs/demo-modes-and-model-config.md](docs/demo-modes-and-model-config.md)。
+
 ## 技术栈
 
-- Backend: Python 3.11+、FastAPI、Pydantic
+- Backend: Python 3.11+、FastAPI、Pydantic、Pillow
 - Frontend: Node.js 20+、React、Vite、TypeScript
 - AI modules: 先用 mock agent 跑通流程，后续替换为多模态模型、Whisper、PaddleOCR、OpenCV
+- Runtime: 上传文件、关键帧、报告和任务 JSON 默认写入项目根目录 `runtime/`
 
 ## 目录结构
 
@@ -29,45 +41,106 @@ frontend/
     types.ts      # 与后端对齐的数据类型
 docs/
   architecture.md
-  collaboration.md
 ```
 
 ## 本地开发
 
+以下命令按 Windows `cmd` 写法提供。项目分为后端和前端，需要分别启动两个窗口。
+
 ### 后端
 
-```bash
-cd backend
+第一次运行时，需要先创建虚拟环境并安装后端依赖：
+
+```cmd
+cd /d E:\Projects\hackthon-demo\backend
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
+```
+
+`pip install -r requirements.txt` 的作用是安装后端需要的 Python 包，例如 FastAPI、Uvicorn、Pydantic、Pillow。一般只需要在第一次配置环境时运行一次；之后如果 `requirements.txt` 没有变化，就不需要每次启动都安装。
+
+日常启动后端：
+
+```cmd
+cd /d E:\Projects\hackthon-demo\backend
+.venv\Scripts\activate
+uvicorn app.main:app --reload --port 8010
+```
+
+健康检查：
+
+```text
+http://localhost:8010/health
 ```
 
 接口文档：
 
 ```text
-http://localhost:8000/docs
+http://localhost:8010/docs
+```
+
+命令行本地分析：
+
+```cmd
+cd /d E:\Projects\hackthon-demo\backend
+.venv\Scripts\activate
+python -m app.cli E:\Projects\hackthon-demo\backend\data\demo-input.jpg --question "画面里有什么？"
 ```
 
 ### 前端
 
-```bash
-cd frontend
+第一次运行时，需要安装前端依赖：
+
+```cmd
+cd /d E:\Projects\hackthon-demo\frontend
 npm install
+```
+
+`npm install` 的作用是安装前端需要的 Node.js 包，例如 React、Vite、TypeScript。一般只需要第一次运行，或者 `package.json` 变化后再运行。
+
+日常启动前端：
+
+```cmd
+cd /d E:\Projects\hackthon-demo\frontend
+set VITE_API_BASE=http://localhost:8010
 npm run dev
 ```
 
-前端默认地址：
+前端启动后，终端会显示实际访问地址，例如：
 
 ```text
 http://localhost:5173
 ```
 
-## 双人开发建议
+如果 5173 被占用，Vite 会自动换成 5174、5175 等端口。打开终端里显示的 `Local:` 地址即可。
 
-- A 同学负责前端和 Demo 展示：上传、预览、问答、证据列表、页面状态。
-- B 同学负责后端和 AI 管线：文件接收、任务管理、Vision/Audio/OCR/Fusion/QA 模块。
+## 当前能力边界
 
-两边只通过 `/api/analyze` 的 JSON 接口协作。后端先返回 mock 结果，前端先把页面跑通；后续逐步替换真实模型。
+当前本地框架已经具备：
 
+- 图片上传后保存任务文件。
+- 图片关键帧复制和静态文件访问。
+- 视频输入的接口占位；安装 OpenCV 后可抽取视频关键帧。
+- Vision / Audio / OCR / Fusion / QA / Report 模块化流水线。
+- JSON 结果和 Markdown 报告落盘。
+- 前端展示任务信息、回答、融合摘要、关键帧、模块结果、证据和执行链路。
+
+当前仍是框架版能力：
+
+- Vision / Audio / OCR 先保留 adapter，占位结果用于跑通链路。
+- 后续接真实模型时，只需要替换 `backend/app/services/*_agent.py`。
+
+### 图片识别准确性说明
+
+当前视觉模块已经去掉固定 mock 结果，不会再把任意图片都识别成“教室、学生、教师”。如果没有配置真实视觉模型，后端只会做本地图片预检，例如尺寸、亮度、主色调和边缘复杂度，并明确说明“不猜测具体人物、物体、场景或动作”。
+
+如需启用真实图片内容识别，可以配置 OpenAI-compatible 视觉接口：
+
+```cmd
+set SCENEMIND_VISION_API_KEY=你的 API Key
+set SCENEMIND_VISION_MODEL=你的视觉模型名
+set SCENEMIND_VISION_API_BASE=https://api.openai.com/v1
+```
+
+其中 `SCENEMIND_VISION_API_BASE` 可省略，默认使用 `https://api.openai.com/v1`；如果使用本地或其他兼容服务，可以改成对应的 `/v1` 地址。

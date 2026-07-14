@@ -11,6 +11,7 @@ dist/
 .vite/
 
 # Runtime data
+runtime/
 backend/app/data/
 backend/data/
 uploads/
@@ -25,4 +26,3 @@ tasks/
 .vscode/
 .DS_Store
 Thumbs.db
-

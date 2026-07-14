@@ -25,6 +25,7 @@ React/Vite UI
 - `core/`: 放全局配置、数据结构、文件存储。
 - `services/`: 放业务管线和 AI 模块。
 - `frontend/src/types.ts`: 与后端 API 保持一致的前端类型。
+- `runtime/`: 本地上传文件、任务结果、关键帧和报告，已加入 `.gitignore`。
 
 ## 后续接入真实模型的位置
 
@@ -35,3 +36,29 @@ React/Vite UI
 - 融合摘要：`backend/app/services/fusion_agent.py`
 - 问答：`backend/app/services/qa_agent.py`
 
+## 本地完整链路
+
+后端 `/api/analyze` 会执行：
+
+```text
+save_upload
+  -> extract_frames
+  -> analyze_vision
+  -> analyze_audio
+  -> analyze_ocr
+  -> fuse_agent_results
+  -> answer_question
+  -> generate_report
+  -> save result.json
+```
+
+输出包含：
+
+- `task`: 任务元信息。
+- `frames`: 关键帧引用。
+- `agents`: 各模块结构化结果。
+- `fusion`: 多模态融合摘要。
+- `answer`: 面向用户的自然语言回答。
+- `evidence`: 证据列表。
+- `report`: Markdown / JSON 报告链接。
+- `traces`: 每个模块耗时和状态。

@@ -1,9 +1,15 @@
 from pathlib import Path
+from typing import Protocol
 from uuid import uuid4
 
-from fastapi import UploadFile
-
 from app.core.config import settings
+
+
+class ReadableUpload(Protocol):
+    filename: str | None
+
+    async def read(self) -> bytes:
+        ...
 
 
 def ensure_storage_dirs() -> None:
@@ -22,7 +28,9 @@ def tasks_dir() -> Path:
 
 def create_task_dir(task_id: str) -> Path:
     path = tasks_dir() / task_id
-    (path / "frames").mkdir(parents=True, exist_ok=True)
+    path.mkdir(parents=True, exist_ok=True)
+    (path / "frames").mkdir(exist_ok=True)
+    (path / "reports").mkdir(exist_ok=True)
     return path
 
 
@@ -30,7 +38,7 @@ def new_task_id() -> str:
     return f"task_{uuid4().hex[:10]}"
 
 
-async def save_upload(file: UploadFile, task_id: str) -> Path:
+async def save_upload(file: ReadableUpload, task_id: str) -> Path:
     suffix = Path(file.filename or "upload.bin").suffix
     target = uploads_dir() / f"{task_id}{suffix}"
     content = await file.read()
@@ -45,3 +53,11 @@ def detect_input_type(path: Path) -> str:
         return "image"
     return "unknown"
 
+
+def static_url(path: Path) -> str:
+    relative = path.resolve().relative_to(settings.data_dir.resolve())
+    return "/static/" + relative.as_posix()
+
+
+def task_result_path(task_id: str) -> Path:
+    return tasks_dir() / task_id / "result.json"

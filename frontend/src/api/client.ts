@@ -2,10 +2,19 @@ import type { AnalyzeResponse } from "../types";
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? "http://localhost:8000";
 
-export async function analyzeFile(file: File, question: string): Promise<AnalyzeResponse> {
+export type VisionConfigInput = {
+  apiKey?: string;
+  model?: string;
+  apiBase?: string;
+};
+
+export async function analyzeFile(file: File, question: string, visionConfig: VisionConfigInput = {}): Promise<AnalyzeResponse> {
   const formData = new FormData();
   formData.append("file", file);
   formData.append("question", question);
+  appendIfPresent(formData, "vision_api_key", visionConfig.apiKey);
+  appendIfPresent(formData, "vision_model", visionConfig.model);
+  appendIfPresent(formData, "vision_api_base", visionConfig.apiBase);
 
   const response = await fetch(`${API_BASE}/api/analyze`, {
     method: "POST",
@@ -19,8 +28,14 @@ export async function analyzeFile(file: File, question: string): Promise<Analyze
   return response.json();
 }
 
+function appendIfPresent(formData: FormData, key: string, value?: string): void {
+  const cleaned = value?.trim();
+  if (cleaned) {
+    formData.append(key, cleaned);
+  }
+}
+
 export function assetUrl(path: string): string {
   if (path.startsWith("http")) return path;
   return `${API_BASE}${path}`;
 }
-

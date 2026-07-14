@@ -15,18 +15,17 @@ def analyze_audio(task_id: str, input_path: Path, input_type: str) -> AgentResul
 
     return AgentResult(
         modality="audio",
-        summary="当前版本使用 mock 音频结果，后续可接入 Whisper 或 faster-whisper。",
-        transcript="检测到类似课堂讲解的人声内容。",
-        events=[{"type": "speech", "description": "持续人声", "start": 0.0, "end": 15.0}],
+        summary="当前版本保留音频分析接口，但未接入 Whisper。视频输入后续可在本模块提取音频并转写。",
+        transcript="",
+        events=[],
         evidence=[
             Evidence(
                 type="audio",
-                content="mock 音频证据：检测到持续人声",
+                content="音频模块占位：已识别为视频输入，等待接入 Whisper/faster-whisper",
                 source=str(input_path),
-                confidence=0.55,
+                confidence=0.3,
             )
         ],
-        confidence=0.55,
-        metadata={"task_id": task_id, "mode": "mock"},
+        confidence=0.3,
+        metadata={"task_id": task_id, "mode": "adapter_pending"},
     )
-

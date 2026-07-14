@@ -10,6 +10,7 @@ export type FrameRef = {
   frame_id: string;
   timestamp: number;
   url: string;
+  path?: string;
 };
 
 export type AgentResult = {
@@ -22,9 +23,32 @@ export type AgentResult = {
   transcript: string;
   evidence: Evidence[];
   confidence: number;
+  metadata?: Record<string, unknown>;
+};
+
+export type TaskInfo = {
+  task_id: string;
+  status: string;
+  input_type: string;
+  filename: string;
+  file_url?: string;
+  created_at: string;
+};
+
+export type ModuleTrace = {
+  name: string;
+  status: string;
+  elapsed_ms: number;
+  message?: string;
+};
+
+export type ReportRef = {
+  markdown_url: string;
+  json_url: string;
 };
 
 export type AnalyzeResponse = {
+  task: TaskInfo;
   task_id: string;
   input_type: string;
   question: string;
@@ -39,5 +63,6 @@ export type AnalyzeResponse = {
   agents: AgentResult[];
   evidence: Evidence[];
   frames: FrameRef[];
+  report: ReportRef;
+  traces: ModuleTrace[];
 };
-
