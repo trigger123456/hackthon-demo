@@ -13,8 +13,9 @@ MVP 不做异常判断、风险等级、主动澄清和复杂行为分析，只�
 这个 Demo 必须先讲清楚运行模式：
 
 - 没有配置真实视觉模型时，后端只做本地图片预检，不会假装识别出具体人物、物体或动作。
-- 配置 `SCENEMIND_VISION_API_KEY` 和 `SCENEMIND_VISION_MODEL` 后，后端才会调用 OpenAI-compatible 视觉模型做真实图片内容识别。
+- 配置 `SCENEMIND_VISION_API_KEY` 和 `SCENEMIND_VISION_MODEL` 后，后端会调用 OpenAI-compatible 视觉模型做图片内容识别，并复用同一模型提取画面文字。
 - 也可以在前端“视觉模型配置（可选）”里临时输入模型名、API Key 和 API Base；不填写则使用后端预留配置。
+- 前端提供“增强文字识别（OCR）”开关。打开后会额外提取图片、屏幕、黑板或 PPT 中的可见文字；关闭时不额外调用 OCR。
 - 当前项目没有写死某一个大模型，实际调用哪个模型由环境变量决定。
 
 详细说明见：[docs/demo-modes-and-model-config.md](docs/demo-modes-and-model-config.md)。
@@ -23,7 +24,7 @@ MVP 不做异常判断、风险等级、主动澄清和复杂行为分析，只�
 
 - Backend: Python 3.11+、FastAPI、Pydantic、Pillow
 - Frontend: Node.js 20+、React、Vite、TypeScript
-- AI modules: 先用 mock agent 跑通流程，后续替换为多模态模型、Whisper、PaddleOCR、OpenCV
+- AI modules: Vision 和 OCR 可复用 OpenAI-compatible 视觉模型；Audio 先保留占位，后续可替换为 Whisper；视频抽帧可接 OpenCV
 - Runtime: 上传文件、关键帧、报告和任务 JSON 默认写入项目根目录 `runtime/`
 
 ## 目录结构
@@ -128,14 +129,16 @@ http://localhost:5173
 
 当前仍是框架版能力：
 
-- Vision / Audio / OCR 先保留 adapter，占位结果用于跑通链路。
-- 后续接真实模型时，只需要替换 `backend/app/services/*_agent.py`。
+- Vision：配置视觉模型后可真实识别图片内容；未配置时只做本地图片预检。
+- OCR：打开“增强文字识别（OCR）”并配置视觉模型后可提取画面文字；关闭时跳过，未配置模型时返回占位状态。
+- Audio：当前仍是占位模块，后续可替换为 Whisper。
+- 后续接专用模型时，可以替换 `backend/app/services/*_agent.py`。
 
 ### 图片识别准确性说明
 
 当前视觉模块已经去掉固定 mock 结果，不会再把任意图片都识别成“教室、学生、教师”。如果没有配置真实视觉模型，后端只会做本地图片预检，例如尺寸、亮度、主色调和边缘复杂度，并明确说明“不猜测具体人物、物体、场景或动作”。
 
-如需启用真实图片内容识别，可以配置 OpenAI-compatible 视觉接口：
+如需启用真实图片内容识别和 OCR 文字提取，可以配置 OpenAI-compatible 视觉接口：
 
 ```cmd
 set SCENEMIND_VISION_API_KEY=你的 API Key

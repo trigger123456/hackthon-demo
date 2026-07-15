@@ -19,6 +19,7 @@ async def run_analysis_pipeline(
     vision_api_key: str | None = None,
     vision_model: str | None = None,
     vision_api_base: str | None = None,
+    enable_ocr: bool = False,
 ) -> AnalyzeResponse:
     ensure_storage_dirs()
     task_id = new_task_id()
@@ -49,7 +50,18 @@ async def run_analysis_pipeline(
         ),
     )
     audio_result = _trace(traces, "audio_agent", lambda: analyze_audio(task_id=task_id, input_path=upload_path, input_type=input_type))
-    ocr_result = _trace(traces, "ocr_agent", lambda: analyze_ocr(task_id=task_id, frames=frames))
+    ocr_result = _trace(
+        traces,
+        "ocr_agent",
+        lambda: analyze_ocr(
+            task_id=task_id,
+            frames=frames,
+            enabled=enable_ocr,
+            api_key=vision_api_key,
+            model=vision_model,
+            api_base=vision_api_base,
+        ),
+    )
 
     agents = [vision_result, audio_result, ocr_result]
     fusion = _trace(traces, "fusion_agent", lambda: fuse_agent_results(task_id=task_id, agent_results=agents))

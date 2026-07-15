@@ -6,6 +6,7 @@ export type VisionConfigInput = {
   apiKey?: string;
   model?: string;
   apiBase?: string;
+  enableOcr?: boolean;
 };
 
 export async function analyzeFile(file: File, question: string, visionConfig: VisionConfigInput = {}): Promise<AnalyzeResponse> {
@@ -15,6 +16,7 @@ export async function analyzeFile(file: File, question: string, visionConfig: Vi
   appendIfPresent(formData, "vision_api_key", visionConfig.apiKey);
   appendIfPresent(formData, "vision_model", visionConfig.model);
   appendIfPresent(formData, "vision_api_base", visionConfig.apiBase);
+  formData.append("enable_ocr", String(Boolean(visionConfig.enableOcr)));
 
   const response = await fetch(`${API_BASE}/api/analyze`, {
     method: "POST",
