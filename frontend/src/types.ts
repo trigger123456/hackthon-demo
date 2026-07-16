@@ -47,6 +47,14 @@ export type ReportRef = {
   json_url: string;
 };
 
+export type ActivitySuggestion = {
+  activity_type: string;
+  current_activity: string;
+  suggestions: string[];
+  rationale: string[];
+  confidence: number;
+};
+
 export type AnalyzeResponse = {
   task: TaskInfo;
   task_id: string;
@@ -60,6 +68,7 @@ export type AnalyzeResponse = {
     content_items: string[];
     confidence: number;
   };
+  suggestion: ActivitySuggestion;
   agents: AgentResult[];
   evidence: Evidence[];
   frames: FrameRef[];

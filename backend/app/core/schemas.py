@@ -55,6 +55,14 @@ class FusionResult(BaseModel):
     confidence: float = 0.0
 
 
+class ActivitySuggestion(BaseModel):
+    activity_type: str = "unknown"
+    current_activity: str = "当前画面内容不足，暂时无法判断正在进行的具体事情。"
+    suggestions: list[str] = Field(default_factory=list)
+    rationale: list[str] = Field(default_factory=list)
+    confidence: float = 0.0
+
+
 class ReportRef(BaseModel):
     markdown_url: str
     json_url: str
@@ -67,6 +75,7 @@ class AnalyzeResponse(BaseModel):
     question: str
     answer: str
     fusion: FusionResult
+    suggestion: ActivitySuggestion = Field(default_factory=ActivitySuggestion)
     agents: list[AgentResult]
     evidence: list[Evidence]
     frames: list[FrameRef]

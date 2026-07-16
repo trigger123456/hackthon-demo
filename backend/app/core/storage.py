@@ -49,6 +49,8 @@ async def save_upload(file: ReadableUpload, task_id: str) -> Path:
 def detect_input_type(path: Path) -> str:
     if path.suffix.lower() in {".mp4", ".mov", ".avi", ".mkv", ".webm"}:
         return "video"
+    if path.suffix.lower() in {".mp3", ".m4a", ".wav"}:
+        return "audio"
     if path.suffix.lower() in {".jpg", ".jpeg", ".png", ".bmp", ".webp"}:
         return "image"
     return "unknown"

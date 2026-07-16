@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "prebuild": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/prepare-web.ps1",
+    "build": "tsc --noEmit && vite build --outDir ../runtime/frontend-web --assetsDir static --emptyOutDir false",
     "preview": "vite preview"
   },
   "dependencies": {

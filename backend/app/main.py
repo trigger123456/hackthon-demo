@@ -27,3 +27,7 @@ app.include_router(analyze_router, prefix="/api", tags=["analyze"])
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+if settings.frontend_dist_dir.exists():
+    app.mount("/", StaticFiles(directory=settings.frontend_dist_dir, html=True), name="frontend")

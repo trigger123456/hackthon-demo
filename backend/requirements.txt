@@ -3,3 +3,5 @@ uvicorn[standard]==0.35.0
 pydantic==2.11.7
 python-multipart==0.0.20
 pillow==11.3.0
+imageio-ffmpeg==0.6.0
+faster-whisper==1.2.1

@@ -14,12 +14,18 @@ const MODULE_LABELS: Record<string, string> = {
   report: "报告",
 };
 
+type FileKind = "image" | "video" | "audio" | "unknown";
+
 export function App() {
   const [file, setFile] = useState<File | null>(null);
   const [question, setQuestion] = useState(DEFAULT_QUESTION);
   const [visionApiKey, setVisionApiKey] = useState("");
   const [visionModel, setVisionModel] = useState("");
   const [visionApiBase, setVisionApiBase] = useState("");
+  const [asrApiKey, setAsrApiKey] = useState("");
+  const [asrModel, setAsrModel] = useState("fun-asr-mtl");
+  const [asrApiBase, setAsrApiBase] = useState("https://dashscope.aliyuncs.com/compatible-mode/v1");
+  const [asrFileUrl, setAsrFileUrl] = useState("");
   const [enableOcr, setEnableOcr] = useState(false);
   const [result, setResult] = useState<AnalyzeResponse | null>(null);
   const [error, setError] = useState("");
@@ -28,7 +34,8 @@ export function App() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const previewUrl = useMemo(() => (file ? URL.createObjectURL(file) : ""), [file]);
-  const fileKind = file?.type.startsWith("video") ? "video" : file?.type.startsWith("image") ? "image" : "unknown";
+  const fileKind = detectFileKind(file);
+  const modelWarnings = getModelConfigWarnings(visionModel, visionApiBase);
 
   useEffect(() => {
     return () => {
@@ -46,6 +53,11 @@ export function App() {
         model: visionModel,
         apiBase: visionApiBase,
         enableOcr,
+      }, {
+        apiKey: asrApiKey,
+        model: asrModel,
+        apiBase: asrApiBase,
+        fileUrl: asrFileUrl,
       });
       setResult(response);
     } catch (err) {
@@ -59,6 +71,9 @@ export function App() {
     setFile(nextFile);
     setResult(null);
     setError("");
+    if (!nextFile && fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
   }
 
   function handleDrop(event: DragEvent<HTMLDivElement>) {
@@ -74,7 +89,7 @@ export function App() {
           <div className="brandBlock">
             <span className="eyebrow">SceneMind</span>
             <h1>多模态场景内容识别助手</h1>
-            <p>上传图片或视频，系统会抽取视觉、音频和文字线索，并生成有依据的场景摘要。</p>
+            <p>上传图片、视频或音频，系统会抽取视觉、声音和文字线索，并生成有依据的场景摘要。</p>
           </div>
 
           <div className="controlGroup">
@@ -96,13 +111,13 @@ export function App() {
                 id="mediaFile"
                 type="file"
                 aria-label="选择媒体文件"
-                accept="image/*,video/*"
+                accept="image/*,video/*,audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,.mp3,.m4a,.wav"
                 onChange={(event) => {
                   acceptFile(event.target.files?.[0] ?? null);
                 }}
               />
-              <strong>{file ? file.name : "选择图片或视频"}</strong>
-              <small>{file ? formatFileSize(file.size) : "支持课堂、会议、实验室等场景素材"}</small>
+              <strong>{file ? file.name : "选择图片、视频或音频"}</strong>
+              <small>{file ? formatFileSize(file.size) : "支持课堂、会议、实验室等场景素材和 MP3/M4A/WAV"}</small>
               <div className="uploadActions">
                 <button type="button" onClick={() => fileInputRef.current?.click()}>
                   浏览文件
@@ -128,7 +143,7 @@ export function App() {
               placeholder="例如：画面里有什么？音频里说了什么？屏幕上有哪些文字？"
             />
             <div className="promptChips">
-              {["画面里有什么？", "他们在做什么？", "屏幕或黑板上有什么文字？"].map((item) => (
+              {["画面里有什么？", "他们在做什么？", "音频里说了什么？", "屏幕或黑板上有什么文字？"].map((item) => (
                 <button key={item} type="button" onClick={() => setQuestion(item)}>
                   {item}
                 </button>
@@ -137,12 +152,13 @@ export function App() {
           </div>
 
           <details className="modelSettings">
-            <summary>模型配置</summary>
-            <label htmlFor="visionModel">模型名称</label>
+            <summary>视觉/OCR 模型配置</summary>
+            <p className="settingsHint">这里仅用于图片、视频关键帧和 OCR。音频转写不使用这里的模型名或 API Key。</p>
+            <label htmlFor="visionModel">视觉模型名称</label>
             <input
               id="visionModel"
               type="text"
-              placeholder="例如 gpt-4o-mini 或你的视觉模型名"
+              placeholder="例如 qwen-vl-plus、qwen-vl-max 或其他视觉模型"
               value={visionModel}
               onChange={(event) => setVisionModel(event.target.value)}
             />
@@ -158,10 +174,17 @@ export function App() {
             <input
               id="visionApiBase"
               type="text"
-              placeholder="默认 https://api.openai.com/v1"
+              placeholder="OpenAI 兼容地址，例如 https://dashscope.aliyuncs.com/compatible-mode/v1"
               value={visionApiBase}
               onChange={(event) => setVisionApiBase(event.target.value)}
             />
+            {modelWarnings.length > 0 && (
+              <div className="configWarnings">
+                {modelWarnings.map((warning) => (
+                  <p key={warning}>{warning}</p>
+                ))}
+              </div>
+            )}
             <label className="toggleRow" htmlFor="enableOcr">
               <input
                 id="enableOcr"
@@ -174,6 +197,43 @@ export function App() {
                 <small>尝试提取屏幕、黑板、PPT 或标牌中的可见文字。</small>
               </span>
             </label>
+          </details>
+
+          <details className="modelSettings">
+            <summary>音频转写配置</summary>
+            <p className="settingsHint">这里仅用于 MP3/M4A/WAV 或视频音轨转写。API Key 可以留空，后端会读取本机 CSV；fun-asr-mtl 需要公网音频 URL 或 OSS URL。</p>
+            <label htmlFor="asrModel">ASR 模型名称</label>
+            <input
+              id="asrModel"
+              type="text"
+              placeholder="例如 fun-asr-mtl"
+              value={asrModel}
+              onChange={(event) => setAsrModel(event.target.value)}
+            />
+            <label htmlFor="asrApiKey">ASR API Key</label>
+            <input
+              id="asrApiKey"
+              type="password"
+              placeholder="可留空：后端会读取 D:\\Downloads 下的 CSV"
+              value={asrApiKey}
+              onChange={(event) => setAsrApiKey(event.target.value)}
+            />
+            <label htmlFor="asrApiBase">ASR API Base</label>
+            <input
+              id="asrApiBase"
+              type="text"
+              placeholder="https://dashscope.aliyuncs.com/compatible-mode/v1"
+              value={asrApiBase}
+              onChange={(event) => setAsrApiBase(event.target.value)}
+            />
+            <label htmlFor="asrFileUrl">公网音频 URL / OSS URL</label>
+            <input
+              id="asrFileUrl"
+              type="text"
+              placeholder="例如 https://your-bucket.oss-cn-hangzhou.aliyuncs.com/demo.m4a"
+              value={asrFileUrl}
+              onChange={(event) => setAsrFileUrl(event.target.value)}
+            />
           </details>
 
           {error && <p className="errorText">{error}</p>}
@@ -199,6 +259,12 @@ export function App() {
               <div className="mediaViewport">
                 {previewUrl && fileKind === "image" && <img src={previewUrl} alt="上传素材预览" />}
                 {previewUrl && fileKind === "video" && <video src={previewUrl} controls />}
+                {previewUrl && fileKind === "audio" && (
+                  <div className="audioPreview">
+                    <strong>音频素材</strong>
+                    <audio src={previewUrl} controls />
+                  </div>
+                )}
                 {!previewUrl && (
                   <div className="emptyPreview">
                     <strong>等待素材</strong>
@@ -228,6 +294,8 @@ export function App() {
             </div>
             <p>{result?.answer ?? "完成分析后，这里会基于融合结果回答你的问题，并说明主要证据来源。"}</p>
           </div>
+
+          {result && <SuggestionPanel result={result} />}
 
           {result && (
             <div className="resultGrid">
@@ -299,6 +367,37 @@ function SceneGraph({ result, loading }: { result: AnalyzeResponse | null; loadi
   );
 }
 
+function SuggestionPanel({ result }: { result: AnalyzeResponse }) {
+  return (
+    <div className="suggestionPanel">
+      <div className="sectionTitle">
+        <span>Next</span>
+        <h2>正在进行的事与建议</h2>
+      </div>
+      <div className="suggestionHeader">
+        <strong>{activityTypeLabel(result.suggestion.activity_type)}</strong>
+        <span>{Math.round(result.suggestion.confidence * 100)}%</span>
+      </div>
+      <p>{result.suggestion.current_activity}</p>
+      {result.suggestion.suggestions.length > 0 && (
+        <ol className="suggestionList">
+          {result.suggestion.suggestions.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ol>
+      )}
+      {result.suggestion.rationale.length > 0 && (
+        <div className="rationaleBox">
+          <strong>判断依据</strong>
+          {result.suggestion.rationale.map((item) => (
+            <span key={item}>{item}</span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function SummaryPanel({ result }: { result: AnalyzeResponse }) {
   return (
     <article className="resultPanel summaryPanel">
@@ -356,6 +455,8 @@ function AgentsPanel({ agents }: { agents: AgentResult[] }) {
 }
 
 function AgentCard({ agent }: { agent: AgentResult }) {
+  const warnings = getAgentWarnings(agent);
+
   return (
     <article className="agentCard">
       <div className="agentHeader">
@@ -363,6 +464,13 @@ function AgentCard({ agent }: { agent: AgentResult }) {
         <span>{Math.round(agent.confidence * 100)}%</span>
       </div>
       <p>{agent.summary}</p>
+      {warnings.length > 0 && (
+        <div className="agentWarnings">
+          {warnings.map((warning) => (
+            <p key={warning}>{warning}</p>
+          ))}
+        </div>
+      )}
       {agent.objects.length > 0 && <TagRow title="对象" items={agent.objects} />}
       {agent.actions.length > 0 && <TagRow title="动作" items={agent.actions} />}
       {agent.texts.length > 0 && <CopyableTextRow items={agent.texts} />}
@@ -497,4 +605,64 @@ function TagRow({ title, items }: { title: string; items: string[] }) {
 function formatFileSize(size: number) {
   if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
   return `${(size / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function detectFileKind(file: File | null): FileKind {
+  if (!file) return "unknown";
+  if (file.type.startsWith("video")) return "video";
+  if (file.type.startsWith("image")) return "image";
+  if (file.type.startsWith("audio")) return "audio";
+
+  const suffix = file.name.toLowerCase().split(".").pop();
+  if (suffix && ["mp3", "m4a", "wav"].includes(suffix)) return "audio";
+  return "unknown";
+}
+
+function activityTypeLabel(type: string) {
+  const labels: Record<string, string> = {
+    paper_writing: "论文/文档写作",
+    job_search: "招聘信息筛选",
+    system_settings: "系统设置调整",
+    coding: "代码开发/排错",
+    classroom_learning: "课堂学习",
+    meeting: "会议讨论",
+    web_browsing: "网页浏览",
+    general: "通用场景",
+    unknown: "未知场景",
+  };
+  return labels[type] ?? type;
+}
+
+function getModelConfigWarnings(model: string, apiBase: string): string[] {
+  const warnings: string[] = [];
+  const normalizedModel = model.trim().toLowerCase();
+  const normalizedBase = apiBase.trim().toLowerCase();
+
+  if (normalizedModel.includes("paraformer") || normalizedModel.includes("fun-asr") || normalizedModel.includes("asr")) {
+    warnings.push("这是语音识别模型，不会在视觉/OCR 配置里生效。请把它填到“音频转写配置”里。");
+  }
+
+  if (normalizedBase.includes("/api/v1/services")) {
+    warnings.push("这里需要填写 OpenAI-compatible Base URL，不是 DashScope 原生 services 地址。DashScope 兼容模式通常是 https://dashscope.aliyuncs.com/compatible-mode/v1。");
+  }
+
+  return warnings;
+}
+
+function getAgentWarnings(agent: AgentResult): string[] {
+  const metadata = agent.metadata ?? {};
+  if (
+    agent.modality === "audio" &&
+    agent.transcript &&
+    metadata.local_transcription_mode === "faster_whisper" &&
+    typeof metadata.audio_asr_error === "string" &&
+    metadata.audio_asr_error.trim().length > 0
+  ) {
+    return [`云端 ASR 调用失败，已使用本地 faster-whisper 完成转写：${metadata.audio_asr_error}`];
+  }
+
+  return ["vision_model_error", "ocr_model_error", "audio_asr_error"]
+    .map((key) => metadata[key])
+    .filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+    .map((value) => `模型调用失败，已回退到本地/占位结果：${value}`);
 }

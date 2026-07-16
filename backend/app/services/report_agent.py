@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 from app.core.config import settings
-from app.core.schemas import AgentResult, Evidence, FusionResult, FrameRef, ReportRef
+from app.core.schemas import ActivitySuggestion, AgentResult, Evidence, FusionResult, FrameRef, ReportRef
 from app.core.storage import static_url
 
 
@@ -11,6 +11,7 @@ def generate_report(
     question: str,
     answer: str,
     fusion: FusionResult,
+    suggestion: ActivitySuggestion,
     agent_results: list[AgentResult],
     evidence: list[Evidence],
     frames: list[FrameRef],
@@ -25,6 +26,7 @@ def generate_report(
         "question": question,
         "answer": answer,
         "fusion": fusion.model_dump(),
+        "suggestion": suggestion.model_dump(),
         "agents": [item.model_dump() for item in agent_results],
         "evidence": [item.model_dump() for item in evidence],
         "frames": [item.model_dump() for item in frames],
@@ -50,9 +52,23 @@ def _render_markdown(payload: dict) -> str:
         "",
         payload["fusion"]["global_summary"],
         "",
-        "## 内容项",
+        "## 正在进行的事与建议",
+        "",
+        f"- 类型：`{payload['suggestion']['activity_type']}`",
+        f"- 判断：{payload['suggestion']['current_activity']}",
+        "",
+        "### 下一步建议",
         "",
     ]
+
+    for item in payload["suggestion"].get("suggestions", []):
+        lines.append(f"- {item}")
+
+    lines.extend([
+        "",
+        "## 内容项",
+        "",
+    ])
 
     for item in payload["fusion"].get("content_items", []):
         lines.append(f"- {item}")

@@ -23,6 +23,8 @@ def fuse_agent_results(task_id: str, agent_results: list[AgentResult]) -> Fusion
         parts.append("视觉模块给出了场景、人物/物体和基础动作摘要")
     if audio and audio.transcript:
         parts.append("音频模块提供了语音转写")
+    elif audio and audio.events:
+        parts.append("音频模块完成了基础声音检测")
     elif audio:
         parts.append("音频模块已按输入类型返回占位状态")
     if ocr and ocr.texts:

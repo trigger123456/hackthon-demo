@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from app.core.schemas import AnalyzeResponse, ModuleTrace, TaskInfo
 from app.core.storage import ReadableUpload, create_task_dir, detect_input_type, ensure_storage_dirs, new_task_id, save_upload, static_url, task_result_path
 from app.services.audio_agent import analyze_audio
+from app.services.context_suggestion_agent import generate_activity_suggestion
 from app.services.frame_extraction_service import extract_frames
 from app.services.fusion_agent import fuse_agent_results
 from app.services.ocr_agent import analyze_ocr
@@ -19,6 +20,10 @@ async def run_analysis_pipeline(
     vision_api_key: str | None = None,
     vision_model: str | None = None,
     vision_api_base: str | None = None,
+    asr_api_key: str | None = None,
+    asr_model: str | None = None,
+    asr_api_base: str | None = None,
+    asr_file_url: str | None = None,
     enable_ocr: bool = False,
 ) -> AnalyzeResponse:
     ensure_storage_dirs()
@@ -49,7 +54,19 @@ async def run_analysis_pipeline(
             api_base=vision_api_base,
         ),
     )
-    audio_result = _trace(traces, "audio_agent", lambda: analyze_audio(task_id=task_id, input_path=upload_path, input_type=input_type))
+    audio_result = _trace(
+        traces,
+        "audio_agent",
+        lambda: analyze_audio(
+            task_id=task_id,
+            input_path=upload_path,
+            input_type=input_type,
+            asr_api_key=asr_api_key,
+            asr_model=asr_model,
+            asr_api_base=asr_api_base,
+            asr_file_url=asr_file_url,
+        ),
+    )
     ocr_result = _trace(
         traces,
         "ocr_agent",
@@ -65,6 +82,7 @@ async def run_analysis_pipeline(
 
     agents = [vision_result, audio_result, ocr_result]
     fusion = _trace(traces, "fusion_agent", lambda: fuse_agent_results(task_id=task_id, agent_results=agents))
+    suggestion = _trace(traces, "suggestion_agent", lambda: generate_activity_suggestion(fusion=fusion, agent_results=agents))
     answer = _trace(traces, "qa_agent", lambda: answer_question(question=question, fusion=fusion, agent_results=agents))
     evidence = [item for result in agents for item in result.evidence]
     report = _trace(
@@ -75,6 +93,7 @@ async def run_analysis_pipeline(
             question=question,
             answer=answer,
             fusion=fusion,
+            suggestion=suggestion,
             agent_results=agents,
             evidence=evidence,
             frames=frames,
@@ -88,6 +107,7 @@ async def run_analysis_pipeline(
         question=question,
         answer=answer,
         fusion=fusion,
+        suggestion=suggestion,
         agents=agents,
         evidence=evidence,
         frames=frames,

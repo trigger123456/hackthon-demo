@@ -14,6 +14,10 @@ async def analyze(
     vision_api_key: str | None = Form(None),
     vision_model: str | None = Form(None),
     vision_api_base: str | None = Form(None),
+    asr_api_key: str | None = Form(None),
+    asr_model: str | None = Form(None),
+    asr_api_base: str | None = Form(None),
+    asr_file_url: str | None = Form(None),
     enable_ocr: bool = Form(False),
 ) -> AnalyzeResponse:
     return await run_analysis_pipeline(
@@ -22,6 +26,10 @@ async def analyze(
         vision_api_key=vision_api_key,
         vision_model=vision_model,
         vision_api_base=vision_api_base,
+        asr_api_key=asr_api_key,
+        asr_model=asr_model,
+        asr_api_base=asr_api_base,
+        asr_file_url=asr_file_url,
         enable_ocr=enable_ocr,
     )
 
